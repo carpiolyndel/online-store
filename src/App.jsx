@@ -22,6 +22,11 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
 
+  // Task F: Category Management
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
+
   const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
   const fetchJson = async (path, opts) => {
@@ -36,7 +41,7 @@ export default function App() {
   };
 
   const fetchProducts = () => {
-    fetchJson('/api/products')
+    return fetchJson('/api/products')
       .then(setProducts)
       .catch((err) =>
         console.error('Failed to fetch products:', err.message)
@@ -44,7 +49,7 @@ export default function App() {
   };
 
   const fetchCategories = () => {
-    fetchJson('/api/categories')
+    return fetchJson('/api/categories')
       .then(setCategories)
       .catch((err) =>
         console.error('Failed to fetch categories:', err.message)
@@ -204,10 +209,44 @@ export default function App() {
       setShowForm(false);
       setForm(EMPTY_FORM);
       fetchProducts();
+
     } catch (err) {
       alert('Save failed: ' + err.message);
     } finally {
       setUploading(false);
+    }
+  };
+
+  // Task F: Add Category Handler
+  const handleAddCategory = async () => {
+    const name = newCategoryName.trim();
+
+    if (!name) {
+      return alert('Enter a category name.');
+    }
+
+    setAddingCategory(true);
+
+    try {
+      await fetchJson('/api/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name }),
+      });
+
+      setNewCategoryName('');
+
+      const updatedCategories = await fetchJson('/api/categories');
+      setCategories(updatedCategories);
+
+      alert('Category added.');
+
+    } catch (err) {
+      alert('Failed: ' + err.message);
+    } finally {
+      setAddingCategory(false);
     }
   };
 
@@ -231,6 +270,8 @@ export default function App() {
 
   return (
     <div style={styles.app}>
+
+      {/* Header */}
       <header style={styles.header}>
         <h1 style={styles.logo}>ThreadSync</h1>
 
@@ -248,6 +289,14 @@ export default function App() {
             onClick={openAdd}
           >
             Add Product
+          </button>
+
+          {/* Task F: Manage Categories Button */}
+          <button
+            style={styles.adminBtn}
+            onClick={() => setShowCategoryModal(true)}
+          >
+            Manage Categories
           </button>
         </div>
       </header>
@@ -279,6 +328,7 @@ export default function App() {
         </select>
       </div>
 
+      {/* Product Grid */}
       <main style={styles.grid}>
 
         {/* Task E: No Matching Products */}
@@ -345,6 +395,7 @@ export default function App() {
         ))}
       </main>
 
+      {/* Cart Bar */}
       {cart.length > 0 && (
         <div style={styles.cartBar}>
           <span>Items: {totalItems}</span>
@@ -368,6 +419,7 @@ export default function App() {
         </div>
       )}
 
+      {/* Product Form Modal */}
       {showForm && (
         <div
           style={styles.modalBg}
@@ -525,6 +577,72 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Task F: Category Management Modal */}
+      {showCategoryModal && (
+        <div
+          style={styles.modalBg}
+          onClick={() =>
+            !addingCategory && setShowCategoryModal(false)
+          }
+        >
+          <div
+            style={styles.modal}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ marginTop: 0 }}>
+              Manage Categories
+            </h2>
+
+            <label style={styles.label}>
+              New Category Name
+            </label>
+
+            <input
+              style={styles.input}
+              placeholder="New category name"
+              value={newCategoryName}
+              onChange={(e) =>
+                setNewCategoryName(e.target.value)
+              }
+              disabled={addingCategory}
+            />
+
+            <button
+              style={{
+                ...styles.saveBtn,
+                marginTop: '0.6rem',
+                width: '100%',
+              }}
+              onClick={handleAddCategory}
+              disabled={addingCategory}
+            >
+              {addingCategory ? 'Adding...' : 'Add Category'}
+            </button>
+
+            <h3 style={{ marginTop: '1.2rem' }}>
+              Existing Categories
+            </h3>
+
+            <ul>
+              {categories.map((c) => (
+                <li key={c.id}>
+                  {c.name} (ID: {c.id})
+                </li>
+              ))}
+            </ul>
+
+            <button
+              style={styles.cancelBtn}
+              onClick={() => setShowCategoryModal(false)}
+              disabled={addingCategory}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -565,6 +683,7 @@ const styles = {
     gap: '1rem',
     justifyContent: 'center',
     marginTop: '1rem',
+    flexWrap: 'wrap',
   },
 
   cartBadge: {
