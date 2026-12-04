@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 
 const EMPTY_FORM = {
@@ -18,6 +17,10 @@ export default function App() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [uploading, setUploading] = useState(false);
+
+  // Task E: Search and Category Filter
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
 
   const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -85,8 +88,7 @@ export default function App() {
 
     const totalAmount = cart
       .reduce(
-        (sum, item) =>
-          sum + item.price * item.cartQuantity,
+        (sum, item) => sum + item.price * item.cartQuantity,
         0
       )
       .toFixed(2);
@@ -214,6 +216,19 @@ export default function App() {
     0
   );
 
+  // Task E: Filtering Logic
+  const filteredProducts = products.filter((p) => {
+    const matchesSearch = p.name
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
+
+    const matchesCategory =
+      !selectedCategory ||
+      String(p.category_id) === selectedCategory;
+
+    return matchesSearch && matchesCategory;
+  });
+
   return (
     <div style={styles.app}>
       <header style={styles.header}>
@@ -237,13 +252,46 @@ export default function App() {
         </div>
       </header>
 
+      {/* Task E: Search and Category Filter */}
+      <div style={styles.filterBar}>
+        <input
+          type="text"
+          placeholder="Search products..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={styles.searchInput}
+        />
+
+        <select
+          value={selectedCategory}
+          onChange={(e) =>
+            setSelectedCategory(e.target.value)
+          }
+          style={styles.filterSelect}
+        >
+          <option value="">All Categories</option>
+
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <main style={styles.grid}>
-        {products.map((p) => (
+
+        {/* Task E: No Matching Products */}
+        {filteredProducts.length === 0 && (
+          <p style={styles.noProducts}>
+            No products found
+          </p>
+        )}
+
+        {filteredProducts.map((p) => (
           <div
             key={p.id}
             style={styles.card}
-
-            // Task D: Hover Animation
             onMouseEnter={(e) => {
               e.currentTarget.style.transform =
                 'scale(1.03)';
@@ -490,7 +538,7 @@ const styles = {
     paddingBottom: '6rem',
   },
 
-  // Task D: New Header Gradient
+  // Task D: Header Gradient
   header: {
     background:
       'linear-gradient(135deg, #6a11cb, #ec4899)',
@@ -534,6 +582,44 @@ const styles = {
     color: '#ff6b6b',
     fontWeight: 'bold',
     cursor: 'pointer',
+  },
+
+  // Task E: Search and Filter Styles
+  filterBar: {
+    display: 'flex',
+    justifyContent: 'center',
+    gap: '1rem',
+    padding: '1.5rem 2rem 0',
+    flexWrap: 'wrap',
+  },
+
+  searchInput: {
+    padding: '0.8rem 1rem',
+    border: '1px solid #ddd',
+    borderRadius: '0.8rem',
+    width: '300px',
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    fontSize: '0.95rem',
+    outlineColor: '#6a11cb',
+  },
+
+  filterSelect: {
+    padding: '0.8rem 1rem',
+    border: '1px solid #ddd',
+    borderRadius: '0.8rem',
+    background: '#fff',
+    fontSize: '0.95rem',
+    cursor: 'pointer',
+  },
+
+  noProducts: {
+    gridColumn: '1 / -1',
+    textAlign: 'center',
+    padding: '3rem',
+    color: '#888',
+    fontSize: '1.2rem',
+    fontWeight: 'bold',
   },
 
   grid: {
@@ -621,7 +707,7 @@ const styles = {
     fontSize: '0.8rem',
   },
 
-  // Task D: Product ID and Category ID Badge
+  // Task D: Product and Category ID Badge
   idBadge: {
     background: '#f3e8ff',
     color: '#6a11cb',
