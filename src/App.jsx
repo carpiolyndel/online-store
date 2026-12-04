@@ -27,17 +27,29 @@ export default function App() {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [addingCategory, setAddingCategory] = useState(false);
 
+  // Task G: Stock Adjustment
+  const [showStockModal, setShowStockModal] = useState(false);
+  const [stockProduct, setStockProduct] = useState(null);
+  const [adjustment, setAdjustment] = useState('');
+  const [adjustingStock, setAdjustingStock] = useState(false);
+
   const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
   const fetchJson = async (path, opts) => {
     const res = await fetch(`${apiUrl}${path}`, opts);
     const type = res.headers.get('content-type') || '';
 
-    if (!res.ok || !type.includes('application/json')) {
+    if (!type.includes('application/json')) {
       throw new Error(`Bad response ${res.status} from ${apiUrl}${path}`);
     }
 
-    return res.json();
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || `Bad response ${res.status}`);
+    }
+
+    return data;
   };
 
   const fetchProducts = () => {
@@ -250,6 +262,68 @@ export default function App() {
     }
   };
 
+  // Task G: Open Stock Modal
+  const openStock = (product) => {
+    setStockProduct(product);
+    setAdjustment('');
+    setShowStockModal(true);
+  };
+
+  // Task G: Apply Stock Adjustment
+  const handleAdjustStock = async () => {
+    const amount = Number(adjustment);
+
+    if (
+      adjustment.trim() === '' ||
+      !Number.isInteger(amount)
+    ) {
+      return alert('Enter a valid whole number.');
+    }
+
+    if (!stockProduct) return;
+
+    setAdjustingStock(true);
+
+    try {
+      const result = await fetchJson(
+        `/api/products/${stockProduct.id}/stock`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            adjustment: amount,
+          }),
+        }
+      );
+
+      setProducts((prev) =>
+        prev.map((product) =>
+          product.id === stockProduct.id
+            ? {
+                ...product,
+                quantity: result.quantity,
+              }
+            : product
+        )
+      );
+
+      await fetchProducts();
+
+      setShowStockModal(false);
+      setStockProduct(null);
+      setAdjustment('');
+
+      alert('Stock adjusted successfully.');
+
+    } catch (err) {
+      alert('Stock adjustment failed: ' + err.message);
+    } finally {
+      setAdjustingStock(false);
+    }
+  };
+
   const totalItems = cart.reduce(
     (sum, item) => sum + item.cartQuantity,
     0
@@ -385,6 +459,14 @@ export default function App() {
               onClick={() => openEdit(p)}
             >
               Edit
+            </button>
+
+            {/* Task G: Stock Button */}
+            <button
+              style={styles.stockBtn}
+              onClick={() => openStock(p)}
+            >
+              Stock
             </button>
 
             {/* Task D: Product and Category ID Badge */}
@@ -643,6 +725,96 @@ export default function App() {
         </div>
       )}
 
+      {/* Task G: Stock Adjustment Modal */}
+      {showStockModal && stockProduct && (
+        <div
+          style={styles.modalBg}
+          onClick={() =>
+            !adjustingStock && setShowStockModal(false)
+          }
+        >
+          <div
+            style={styles.modal}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ marginTop: 0 }}>
+              Stock Adjustment
+            </h2>
+
+            <h3 style={styles.stockProductName}>
+              {stockProduct.name}
+            </h3>
+
+            <div style={styles.stockInfo}>
+              Current Stock: {stockProduct.quantity}
+            </div>
+
+            <label style={styles.label}>
+              Adjustment Quantity
+            </label>
+
+            <input
+              type="number"
+              step="1"
+              style={styles.input}
+              placeholder="e.g. 10 or -5"
+              value={adjustment}
+              onChange={(e) =>
+                setAdjustment(e.target.value)
+              }
+              disabled={adjustingStock}
+            />
+
+            <p style={styles.stockHint}>
+              Positive numbers add stock.
+              Negative numbers reduce stock.
+            </p>
+
+            {adjustment.trim() !== '' &&
+              Number.isInteger(Number(adjustment)) && (
+                <div
+                  style={{
+                    ...styles.stockPreview,
+                    color:
+                      Number(stockProduct.quantity) +
+                        Number(adjustment) < 0
+                        ? '#d63031'
+                        : '#00875f',
+                  }}
+                >
+                  Expected Stock:{' '}
+                  {Number(stockProduct.quantity) +
+                    Number(adjustment)}
+                </div>
+              )}
+
+            <div
+              style={{
+                display: 'flex',
+                gap: '0.6rem',
+                marginTop: '1rem',
+              }}
+            >
+              <button
+                style={styles.saveBtn}
+                onClick={handleAdjustStock}
+                disabled={adjustingStock}
+              >
+                {adjustingStock ? 'Applying...' : 'Apply'}
+              </button>
+
+              <button
+                style={styles.cancelBtn}
+                onClick={() => setShowStockModal(false)}
+                disabled={adjustingStock}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -824,6 +996,49 @@ const styles = {
     fontWeight: 'bold',
     cursor: 'pointer',
     fontSize: '0.8rem',
+  },
+
+  // Task G: Stock Button Style
+  stockBtn: {
+    padding: '0.35rem 1rem',
+    border: 'none',
+    borderRadius: '2rem',
+    background: '#fff3cd',
+    color: '#856404',
+    fontWeight: 'bold',
+    cursor: 'pointer',
+    fontSize: '0.8rem',
+  },
+
+  // Task G: Stock Modal Styles
+  stockProductName: {
+    fontSize: '1.1rem',
+    color: '#333',
+    marginBottom: '0.8rem',
+  },
+
+  stockInfo: {
+    background: '#f3e8ff',
+    color: '#6a11cb',
+    padding: '0.8rem',
+    borderRadius: '0.6rem',
+    fontWeight: 'bold',
+    marginBottom: '1rem',
+  },
+
+  stockHint: {
+    fontSize: '0.85rem',
+    color: '#888',
+    marginTop: '0.5rem',
+    lineHeight: '1.5',
+  },
+
+  stockPreview: {
+    background: '#f5f5f5',
+    padding: '0.8rem',
+    borderRadius: '0.6rem',
+    fontWeight: 'bold',
+    marginTop: '0.8rem',
   },
 
   // Task D: Product and Category ID Badge
