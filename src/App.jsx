@@ -324,6 +324,36 @@ export default function App() {
     }
   };
 
+  // Task H: Delete Product Handler
+  const handleDeleteProduct = async (product) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${product.name}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await fetchJson(`/api/products/${product.id}`, {
+        method: 'DELETE',
+      });
+
+      setCart((prev) =>
+        prev.filter((item) => item.id !== product.id)
+      );
+
+      setProducts((prev) =>
+        prev.filter((item) => item.id !== product.id)
+      );
+
+      await fetchProducts();
+
+      alert('Product deleted successfully.');
+
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
   const totalItems = cart.reduce(
     (sum, item) => sum + item.cartQuantity,
     0
@@ -467,6 +497,14 @@ export default function App() {
               onClick={() => openStock(p)}
             >
               Stock
+            </button>
+
+            {/* Task H: Delete Button */}
+            <button
+              style={styles.deleteBtn}
+              onClick={() => handleDeleteProduct(p)}
+            >
+              Delete
             </button>
 
             {/* Task D: Product and Category ID Badge */}
@@ -1005,6 +1043,18 @@ const styles = {
     borderRadius: '2rem',
     background: '#fff3cd',
     color: '#856404',
+    fontWeight: 'bold',
+    cursor: 'pointer',
+    fontSize: '0.8rem',
+  },
+
+  // Task H: Delete Button Style
+  deleteBtn: {
+    padding: '0.35rem 1rem',
+    border: 'none',
+    borderRadius: '2rem',
+    background: '#ffe5e5',
+    color: '#d63031',
     fontWeight: 'bold',
     cursor: 'pointer',
     fontSize: '0.8rem',
